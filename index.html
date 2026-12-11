@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SorteoPro Gala — Bombo de Lotería Aleatorio Criptográfico</title>
+  <meta
+    name="description"
+    content="Aplicación web 100% local para realizar sorteos imparciales con aleatoriedad criptográfica (Web Crypto API), carga de Excel/CSV y animación realista de bombo de lotería a 60 FPS."
+  />
+
+  <!-- Google Fonts: Inter & Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            gala: {
+              950: '#060913',
+              900: '#0b1120',
+              800: '#131c31',
+              gold: '#f59e0b',
+              goldLight: '#fde68a',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- SheetJS (xlsx) CDN for Excel (.xlsx, .xls) & CSV parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="gala-bg min-h-screen text-slate-100 flex flex-col selection:bg-amber-400/30 selection:text-amber-100">
+  <!-- ======================== HEADER ======================== -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div
+          class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 p-[1px] shadow-lg shadow-amber-500/20 flex-shrink-0"
+        >
+          <div class="w-full h-full rounded-[11px] bg-slate-950/90 flex items-center justify-center">
+            <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="11" r="7" />
+              <circle cx="12" cy="11" r="2.2" fill="currentColor" />
+              <path d="M7 20h10M9 17.5 7.5 20M15 17.5 16.5 20" stroke-linecap="round" />
+            </svg>
+          </div>
+        </div>
+        <div class="truncate">
+          <h1 class="font-display font-bold text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2">
+            <span class="text-gold-gradient">SorteoPro</span>
+            <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25">
+              Gala Live
+            </span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400 truncate">
+            100% Local · Privado · Aleatoriedad Criptográfica
+          </p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        <!-- CSPRNG Trust Badge -->
+        <div
+          title="Selección imparcial mediante window.crypto.getRandomValues() con rechazo de sesgo de módulo (probabilidad exacta 1/N)."
+          class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 text-xs font-medium cursor-help"
+        >
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>CSPRNG Verificado</span>
+        </div>
+
+        <!-- Sound Toggle -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs sm:text-sm font-medium transition active:scale-95"
+          aria-label="Activar o desactivar sonido"
+          title="Activar / silenciar efectos de sonido"
+        >
+          <svg id="soundIconOn" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" stroke-linejoin="round" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke-linecap="round" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke-linecap="round" />
+          </svg>
+          <svg id="soundIconOff" class="w-4 h-4 text-slate-500 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" stroke-linejoin="round" />
+            <line x1="23" y1="9" x2="17" y2="15" stroke-linecap="round" />
+            <line x1="17" y1="9" x2="23" y2="15" stroke-linecap="round" />
+          </svg>
+          <span class="hidden sm:inline" id="soundToggleLabel">Sonido</span>
+        </button>
+
+        <!-- Fullscreen Toggle -->
+        <button
+          id="fullscreenBtn"
+          type="button"
+          class="inline-flex items-center justify-center p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-amber-300 transition active:scale-95"
+          aria-label="Pantalla completa"
+          title="Modo pantalla completa (ideal para proyectores)"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 3 21 3 21 9" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="9 21 3 21 3 15" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="21" y1="3" x2="14" y2="10" stroke-linecap="round" />
+            <line x1="3" y1="21" x2="10" y2="14" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================== MAIN WORKSPACE ======================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      <!-- ==================== LEFT / STAGE: BOMBO ==================== -->
+      <section class="lg:col-span-7 min-w-0 w-full gala-card gala-card-gold rounded-3xl p-4 sm:p-6 flex flex-col">
+        <!-- Stage Status Strip -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/75 border border-slate-700/70 text-xs font-medium">
+            <span id="stageStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="stageStatusText" class="text-slate-200">Carga participantes para comenzar</span>
+          </div>
+
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/75 border border-amber-500/25 text-xs">
+            <span class="text-slate-400">En bombo:</span>
+            <strong id="stageCountBadge" class="text-amber-300 font-display text-sm">0</strong>
+            <span class="text-slate-600">|</span>
+            <span id="stageOddsBadge" class="text-cyan-300 font-mono text-[11px]">Prob. —</span>
+          </div>
+        </div>
+
+        <!-- HTML5 Canvas Lottery Drum -->
+        <div class="drum-stage-wrapper my-1">
+          <canvas
+            id="drumCanvas"
+            aria-label="Animación del bombo de lotería con bolas en movimiento"
+          ></canvas>
+        </div>
+
+        <!-- Primary Action & Draw Options -->
+        <div class="mt-3 pt-4 border-t border-slate-800/80 space-y-4">
+          <!-- Spin Button -->
+          <button
+            id="spinBtn"
+            type="button"
+            class="btn-gala-spin w-full py-4 px-6 rounded-2xl font-display font-extrabold text-base sm:text-lg tracking-wide uppercase flex items-center justify-center gap-3 min-h-[56px]"
+          >
+            <svg id="spinBtnIcon" class="w-6 h-6 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" stroke-linecap="round" />
+              <polyline points="21 3 21 9 15 9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="spinBtnLabel">¡GIRAR BOMBO / SORTEAR!</span>
+          </button>
+
+          <!-- Draw Settings Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Duration Selector (3s, 5s, 8s) -->
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-950/65 border border-slate-800/90">
+              <span class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" stroke-linecap="round" />
+                </svg>
+                Duración
+              </span>
+              <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800" role="group" aria-label="Duración del giro">
+                <button
+                  type="button"
+                  data-duration="3"
+                  class="duration-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white"
+                >
+                  3s
+                </button>
+                <button
+                  type="button"
+                  data-duration="5"
+                  class="duration-btn px-3 py-1 rounded-lg text-xs font-semibold transition bg-amber-500 text-slate-950 shadow"
+                >
+                  5s
+                </button>
+                <button
+                  type="button"
+                  data-duration="8"
+                  class="duration-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white"
+                >
+                  8s
+                </button>
+              </div>
+            </div>
+
+            <!-- Elimination Mode Toggle -->
+            <label
+              class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-950/65 border border-slate-800/90 cursor-pointer select-none hover:border-amber-500/35 transition"
+              title="Retira automáticamente al ganador tras salir su bola para sorteos de 1º, 2º y 3º premio sin repetir persona."
+            >
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-200 leading-tight">Modo Eliminación</div>
+                <div class="text-[11px] text-slate-400 truncate">Sin repetir ganador</div>
+              </div>
+              <div class="relative inline-flex items-center">
+                <input id="eliminationToggle" type="checkbox" class="sr-only" checked />
+                <div class="toggle-track"><div class="toggle-thumb"></div></div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT: MANAGEMENT & HISTORY ==================== -->
+      <aside class="lg:col-span-5 min-w-0 w-full gala-card rounded-3xl overflow-hidden flex flex-col">
+        <!-- Main Panel Tabs -->
+        <div class="grid grid-cols-2 border-b border-slate-800/90 bg-slate-950/50 p-1.5 gap-1.5">
+          <button
+            id="tabParticipantsBtn"
+            type="button"
+            class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition bg-slate-800/90 text-amber-300 border border-amber-400/25 shadow-sm"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span>Participantes</span>
+            <span id="tabParticipantsCount" class="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/20 text-amber-300 font-bold">0</span>
+          </button>
+
+          <button
+            id="tabHistoryBtn"
+            type="button"
+            class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200 border border-transparent"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" stroke-linejoin="round" />
+              <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" stroke-linecap="round" />
+            </svg>
+            <span>Ganadores</span>
+            <span id="tabHistoryCount" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-400 font-bold">0</span>
+          </button>
+        </div>
+
+        <!-- ==================== TAB 1: PARTICIPANTS ==================== -->
+        <div id="panelParticipants" class="p-4 sm:p-5 space-y-4">
+          <!-- Input Source Switch + Sample Data Button -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-xl bg-slate-950/80 p-1 border border-slate-800">
+              <button
+                id="sourceExcelBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-amber-500/20 text-amber-300 border border-amber-500/30"
+              >
+                Excel / CSV
+              </button>
+              <button
+                id="sourceManualBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent"
+              >
+                Manual / Pegar
+              </button>
+            </div>
+
+            <button
+              id="loadSampleBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 text-xs font-semibold transition active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-linejoin="round" />
+              </svg>
+              Cargar datos de prueba
+            </button>
+          </div>
+
+          <!-- SOURCE A: EXCEL / CSV DRAG & DROP -->
+          <div id="excelSection" class="space-y-3">
+            <div
+              id="dropZone"
+              role="button"
+              tabindex="0"
+              class="drop-zone rounded-2xl p-5 text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400/60"
+            >
+              <input
+                id="fileInput"
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                class="hidden"
+              />
+              <div class="w-11 h-11 mx-auto mb-2.5 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke-linecap="round" />
+                  <polyline points="17 8 12 3 7 8" stroke-linecap="round" stroke-linejoin="round" />
+                  <line x1="12" y1="3" x2="12" y2="15" stroke-linecap="round" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-100">
+                Arrastra tu Excel o CSV aquí
+              </p>
+              <p class="text-xs text-slate-400 mt-1">
+                o <span class="text-amber-300 underline underline-offset-2">haz clic para seleccionar</span> (.xlsx, .xls, .csv)
+              </p>
+            </div>
+
+            <!-- Smart Column & Sheet Configuration (Shown after file upload) -->
+            <div id="excelConfigBox" class="hidden rounded-2xl bg-slate-950/75 border border-amber-500/25 p-3.5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                    XLS
+                  </span>
+                  <span id="excelFileName" class="text-xs font-semibold text-slate-200 truncate"></span>
+                </div>
+                <button
+                  id="clearExcelBtn"
+                  type="button"
+                  class="text-[11px] text-slate-400 hover:text-rose-400 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10 transition flex-shrink-0"
+                >
+                  Cambiar archivo
+                </button>
+              </div>
+
+              <!-- Multi-sheet selector (visible only when workbook has > 1 sheet) -->
+              <div id="sheetSelectWrap" class="hidden">
+                <label for="sheetSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+                  Hoja del libro Excel
+                </label>
+                <select
+                  id="sheetSelect"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 px-3 py-2 focus:outline-none focus:border-amber-400"
+                ></select>
+              </div>
+
+              <!-- Column Selector Dropdown -->
+              <div>
+                <label for="columnSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+                  Columna con los participantes (auto-detectada)
+                </label>
+                <select
+                  id="columnSelect"
+                  class="w-full rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 px-3 py-2 focus:outline-none focus:border-amber-400"
+                ></select>
+              </div>
+
+              <!-- Header Row Toggle -->
+              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  id="hasHeaderCheckbox"
+                  type="checkbox"
+                  class="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500/40"
+                />
+                <span>La primera fila es encabezado (ignorar título)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- SOURCE B: MANUAL / PASTE -->
+          <div id="manualSection" class="hidden space-y-2.5">
+            <label for="manualTextarea" class="block text-xs font-medium text-slate-300">
+              Pega o escribe un participante por línea:
+            </label>
+            <textarea
+              id="manualTextarea"
+              rows="5"
+              placeholder="Ej:&#10;Ana García López&#10;Carlos Mendoza&#10;Lucía Fernández..."
+              class="w-full rounded-2xl bg-slate-950/80 border border-slate-700/80 p-3 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 custom-scroll resize-y"
+            ></textarea>
+            <button
+              id="applyManualBtn"
+              type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-semibold transition active:scale-[0.99]"
+            >
+              Cargar lista en el bombo
+            </button>
+          </div>
+
+          <!-- Deduplication Toggle Card -->
+          <label class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/65 border border-slate-800/90 cursor-pointer select-none hover:border-slate-700 transition">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-200 flex items-center gap-2 flex-wrap">
+                <span>Eliminar participantes duplicados</span>
+                <span id="dedupBadge" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25"></span>
+              </div>
+              <div id="dedupSubtitle" class="text-[11px] text-slate-400 mt-0.5">
+                Activo: cada persona entra una sola vez al bombo
+              </div>
+            </div>
+            <div class="relative inline-flex items-center">
+              <input id="deduplicateToggle" type="checkbox" class="sr-only" checked />
+              <div class="toggle-track"><div class="toggle-thumb"></div></div>
+            </div>
+          </label>
+
+          <!-- Search & Quick Add + List Controls -->
+          <div class="space-y-2.5 pt-1 border-t border-slate-800/80">
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+                </svg>
+                <input
+                  id="searchInput"
+                  type="text"
+                  placeholder="Buscar participante..."
+                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <button
+                id="quickAddToggleBtn"
+                type="button"
+                title="Añadir un participante manualmente"
+                class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-semibold transition flex items-center gap-1 flex-shrink-0"
+              >
+                <span>+ Añadir</span>
+              </button>
+            </div>
+
+            <!-- Inline Quick Add Form -->
+            <form id="quickAddForm" class="hidden flex gap-2">
+              <input
+                id="quickAddInput"
+                type="text"
+                placeholder="Nombre del nuevo participante..."
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              />
+              <button
+                type="submit"
+                class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition"
+              >
+                OK
+              </button>
+            </form>
+
+            <!-- Mini Stats & Reset Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-0.5">
+              <span id="listSummaryText">0 participantes cargados</span>
+              <div class="flex items-center gap-2">
+                <button
+                  id="restoreRemovedBtn"
+                  type="button"
+                  class="hidden text-cyan-300 hover:text-cyan-200 font-semibold transition"
+                >
+                  Restaurar retirados (0)
+                </button>
+                <button
+                  id="clearAllParticipantsBtn"
+                  type="button"
+                  class="hidden text-rose-400 hover:text-rose-300 font-semibold transition"
+                >
+                  Vaciar lista
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable Participant List -->
+            <div
+              id="participantsListContainer"
+              class="max-h-[280px] sm:max-h-[320px] overflow-y-auto custom-scroll rounded-2xl bg-slate-950/60 border border-slate-800/80 divide-y divide-slate-800/60"
+            >
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: WINNERS HISTORY ==================== -->
+        <div id="panelHistory" class="hidden p-4 sm:p-5 space-y-4">
+          <!-- Export Actions Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-300">Registro oficial del sorteo</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                id="copyHistoryBtn"
+                type="button"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-medium transition disabled:opacity-40"
+                disabled
+              >
+                Copiar
+              </button>
+              <button
+                id="exportCsvBtn"
+                type="button"
+                class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 text-xs font-semibold transition disabled:opacity-40"
+                disabled
+              >
+                CSV
+              </button>
+              <button
+                id="exportTxtBtn"
+                type="button"
+                class="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-cyan-300 text-xs font-semibold transition disabled:opacity-40"
+                disabled
+              >
+                TXT
+              </button>
+              <button
+                id="clearHistoryBtn"
+                type="button"
+                title="Limpiar historial de ganadores"
+                class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 text-xs font-medium transition disabled:opacity-40"
+                disabled
+              >
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <!-- Winners List -->
+          <div
+            id="historyListContainer"
+            class="max-h-[460px] overflow-y-auto custom-scroll space-y-2.5"
+          >
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ======================== FOOTER ======================== -->
+  <footer class="border-t border-slate-900/90 py-3.5 px-4 text-center text-[11px] text-slate-500">
+    Procesamiento 100% local en tu navegador · Ningún archivo ni dato sale de tu dispositivo · Selección imparcial mediante
+    <code class="text-slate-400">window.crypto.getRandomValues()</code>
+  </footer>
+
+  <!-- ======================== WINNER REVEAL MODAL ======================== -->
+  <div
+    id="winnerModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="winnerModalTitle"
+  >
+    <div class="relative w-full max-w-xl">
+      <!-- Rotating Ambient Golden Sunburst -->
+      <div class="winner-sunburst absolute -inset-12 rounded-full blur-2xl opacity-50 pointer-events-none"></div>
+
+      <!-- Modal Card -->
+      <div class="winner-card-enter relative gala-card gala-card-gold rounded-3xl p-6 sm:p-8 text-center overflow-hidden border border-amber-400/50 bg-slate-950/95">
+        <!-- Top Prize Badge -->
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-display font-bold uppercase tracking-widest mb-5">
+          <span>🏆</span>
+          <span id="winnerModalTitle">GANADOR #1</span>
+        </div>
+
+        <!-- Floating 3D Golden Winning Ball Emblem -->
+        <div class="flex justify-center mb-5">
+          <div class="winner-ball-emblem w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-50/95 border-2 border-amber-600/35 flex items-center justify-center shadow-inner">
+              <span id="winnerBallNumber" class="font-display font-extrabold text-amber-900 text-lg sm:text-xl">#1</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Winner Name Showcase (Auto-scaled dynamically for ultra-long names) -->
+        <div
+          id="winnerNameBox"
+          class="my-2 px-4 sm:px-6 py-5 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/95 border border-amber-400/35 shadow-inner flex items-center justify-center min-h-[96px]"
+        >
+          <p
+            id="winnerNameDisplay"
+            class="font-display font-extrabold text-gold-gradient leading-tight break-words w-full"
+          ></p>
+        </div>
+
+        <!-- Audit & Elimination Status Pills -->
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs">
+          <span id="winnerMetaTime" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700/80 text-slate-300"></span>
+          <span id="winnerMetaOdds" class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 font-mono"></span>
+          <span id="winnerMetaRemoved" class="hidden px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">
+            Retirado del bombo (Modo Eliminación)
+          </span>
+        </div>
+
+        <!-- Modal Action Buttons -->
+        <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button
+            id="replayConfettiBtn"
+            type="button"
+            class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold transition active:scale-95"
+          >
+            🎉 Más confeti
+          </button>
+          <button
+            id="closeWinnerModalBtn"
+            type="button"
+            class="btn-gala-spin w-full sm:w-auto px-7 py-3 rounded-2xl font-display font-bold text-sm sm:text-base"
+          >
+            Continuar / Siguiente Sorteo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== TOAST CONTAINER ======================== -->
+  <div
+    id="toastContainer"
+    aria-live="polite"
+    class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"
+  ></div>
+
+  <!-- ======================== SCRIPTS ======================== -->
+  <script defer src="js/crypto-rng.js"></script>
+  <script defer src="js/audio-engine.js"></script>
+  <script defer src="js/excel-parser.js"></script>
+  <script defer src="js/drum-engine.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
